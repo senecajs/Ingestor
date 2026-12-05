@@ -2,15 +2,19 @@
 
 import * as path from 'path'
 import * as fs from 'fs'
-import { describe, test, expect } from '@jest/globals'
+import { describe, test } from 'node:test'
+import assert from 'node:assert/strict'
 
 import Seneca from 'seneca'
+import type {} from '@seneca/entity'
 import S3Store from '@seneca/s3-store'
 
 import Ingestor from '../src/Ingestor'
 import IngestorDoc from '../src/IngestorDoc'
 
-const BUCKET_FOLDER = path.join(__dirname, '../data/bucket')
+// npm test runs this file compiled, from dist-test/test. The fixture files
+// stay in data/bucket.
+const BUCKET_FOLDER = path.join(__dirname, '../../data/bucket')
 const FILES_PREFIX = 'files'
 
 function makeSeneca() {
@@ -40,27 +44,27 @@ function makeSeneca() {
 
 describe('Ingestor', () => {
   test('load-plugin', async () => {
-    expect(Ingestor).toBeDefined()
-    expect(IngestorDoc).toBeDefined()
+    assert.notEqual(Ingestor, undefined)
+    assert.notEqual(IngestorDoc, undefined)
 
     const seneca = makeSeneca()
     await seneca.ready()
     await seneca.close()
   })
 
-  test('cmd-run', async () => {
+  test('cmd-run', { timeout: 30000 }, async () => {
     const seneca = makeSeneca()
     await seneca.ready()
 
     const result = await seneca.post('role:ingest,cmd:run', {})
 
-    expect(result.ok).toBe(true)
-    expect(result.count).toBe(3)
+    assert.equal(result.ok, true)
+    assert.equal(result.count, 3)
 
     await seneca.close()
-  }, 30000)
+  })
 
-  test('process-pdf', async () => {
+  test('process-pdf', { timeout: 30000 }, async () => {
     const seneca = makeSeneca()
     await seneca.ready()
 
@@ -68,43 +72,43 @@ describe('Ingestor', () => {
       filename: 'sample.pdf',
     })
 
-    expect(result.ok).toBe(true)
-    expect(result.doc_id).toBeDefined()
-    expect(result.page_count).toBeGreaterThan(0)
+    assert.equal(result.ok, true)
+    assert.notEqual(result.doc_id, undefined)
+    assert.ok(result.page_count > 0)
 
     const docEnt = await seneca.entity('ingest/doc').load$(result.doc_id)
-    expect(docEnt.status).toBe('done')
-    expect(docEnt.kind).toBe('pdf')
+    assert.equal(docEnt.status, 'done')
+    assert.equal(docEnt.kind, 'pdf')
 
     const pages = await seneca
       .entity('ingest/page')
       .list$({ doc_id: result.doc_id })
-    expect(pages.length).toBeGreaterThan(0)
+    assert.ok(pages.length > 0)
 
     await seneca.close()
-  }, 30000)
+  })
 
-  test('idempotent-pdf', async () => {
+  test('idempotent-pdf', { timeout: 30000 }, async () => {
     const seneca = makeSeneca()
     await seneca.ready()
 
     const r1 = await seneca.post('role:ingest,process:file', {
       filename: 'sample.pdf',
     })
-    expect(r1.ok).toBe(true)
+    assert.equal(r1.ok, true)
 
     const r2 = await seneca.post('role:ingest,process:file', {
       filename: 'sample.pdf',
     })
-    expect(r2.ok).toBe(true)
-    expect(r2.why).toBe('already-processed')
-    expect(r2.doc_id).toBe(r1.doc_id)
+    assert.equal(r2.ok, true)
+    assert.equal(r2.why, 'already-processed')
+    assert.equal(r2.doc_id, r1.doc_id)
 
     const all = await seneca.entity('ingest/doc').list$({ kind: 'pdf' })
-    expect(all.filter((e: any) => e.filename === 'sample.pdf').length).toBe(1)
+    assert.equal(all.filter((e: any) => e.filename === 'sample.pdf').length, 1)
 
     await seneca.close()
-  }, 30000)
+  })
 
   test('process-xlsx', async () => {
     const seneca = makeSeneca()
@@ -114,20 +118,20 @@ describe('Ingestor', () => {
       filename: 'sample.xlsx',
     })
 
-    expect(result.ok).toBe(true)
-    expect(result.doc_id).toBeDefined()
-    expect(result.sheet_count).toBe(1)
+    assert.equal(result.ok, true)
+    assert.notEqual(result.doc_id, undefined)
+    assert.equal(result.sheet_count, 1)
 
     const docEnt = await seneca.entity('ingest/doc').load$(result.doc_id)
-    expect(docEnt.status).toBe('done')
-    expect(docEnt.kind).toBe('xlsx')
+    assert.equal(docEnt.status, 'done')
+    assert.equal(docEnt.kind, 'xlsx')
 
     const sheets = await seneca
       .entity('ingest/sheet')
       .list$({ doc_id: result.doc_id })
-    expect(sheets.length).toBe(1)
-    expect(sheets[0].sheet_name).toBe('Employees')
-    expect(sheets[0].row_count).toBe(3)
+    assert.equal(sheets.length, 1)
+    assert.equal(sheets[0].sheet_name, 'Employees')
+    assert.equal(sheets[0].row_count, 3)
 
     await seneca.close()
   })
@@ -139,19 +143,19 @@ describe('Ingestor', () => {
     const r1 = await seneca.post('role:ingest,process:file', {
       filename: 'sample.xlsx',
     })
-    expect(r1.ok).toBe(true)
+    assert.equal(r1.ok, true)
 
     const r2 = await seneca.post('role:ingest,process:file', {
       filename: 'sample.xlsx',
     })
-    expect(r2.ok).toBe(true)
-    expect(r2.why).toBe('already-processed')
-    expect(r2.doc_id).toBe(r1.doc_id)
+    assert.equal(r2.ok, true)
+    assert.equal(r2.why, 'already-processed')
+    assert.equal(r2.doc_id, r1.doc_id)
 
     const sheets = await seneca
       .entity('ingest/sheet')
       .list$({ doc_id: r1.doc_id })
-    expect(sheets.length).toBe(1)
+    assert.equal(sheets.length, 1)
 
     await seneca.close()
   })
@@ -164,23 +168,23 @@ describe('Ingestor', () => {
       filename: 'sample.docx',
     })
 
-    expect(result.ok).toBe(true)
-    expect(result.doc_id).toBeDefined()
-    expect(result.paragraph_count).toBeGreaterThan(0)
+    assert.equal(result.ok, true)
+    assert.notEqual(result.doc_id, undefined)
+    assert.ok(result.paragraph_count > 0)
 
     const docEnt = await seneca.entity('ingest/doc').load$(result.doc_id)
-    expect(docEnt.status).toBe('done')
-    expect(docEnt.kind).toBe('docx')
+    assert.equal(docEnt.status, 'done')
+    assert.equal(docEnt.kind, 'docx')
 
     const paragraphs = await seneca
       .entity('ingest/paragraph')
       .list$({ doc_id: result.doc_id })
-    expect(paragraphs.length).toBeGreaterThan(0)
+    assert.ok(paragraphs.length > 0)
 
     await seneca.close()
   })
 
-  test('context-routing', async () => {
+  test('context-routing', { timeout: 30000 }, async () => {
     const seneca = makeSeneca()
     await seneca.ready()
 
@@ -197,18 +201,18 @@ describe('Ingestor', () => {
       source: 'invoices',
     })
 
-    expect(result.ok).toBe(true)
-    expect(result.why).toBe('invoices-handler')
+    assert.equal(result.ok, true)
+    assert.equal(result.why, 'invoices-handler')
 
     // Without source — routes to the generic PDF handler instead
     const result2 = await seneca.post('role:ingest,process:file', {
       filename: 'sample.pdf',
     })
-    expect(result2.ok).toBe(true)
-    expect(result2.why).not.toBe('invoices-handler')
+    assert.equal(result2.ok, true)
+    assert.notEqual(result2.why, 'invoices-handler')
 
     await seneca.close()
-  }, 30000)
+  })
 
   test('unsupported-kind', async () => {
     const seneca = makeSeneca()
@@ -219,8 +223,8 @@ describe('Ingestor', () => {
       kind: 'unknown-format',
     })
 
-    expect(result.ok).toBe(false)
-    expect(result.why).toBe('unsupported-kind')
+    assert.equal(result.ok, false)
+    assert.equal(result.why, 'unsupported-kind')
 
     await seneca.close()
   })
@@ -270,7 +274,7 @@ function makeS3Seneca() {
 const describeS3 = S3_ENDPOINT ? describe : describe.skip
 
 describeS3('Ingestor-s3 (needs SENECA_TEST_S3_ENDPOINT)', () => {
-  test('process-files', async () => {
+  test('process-files', { timeout: 30000 }, async () => {
     const seneca = makeS3Seneca()
     await seneca.ready()
 
@@ -290,36 +294,36 @@ describeS3('Ingestor-s3 (needs SENECA_TEST_S3_ENDPOINT)', () => {
     const pdf = await seneca.post('role:ingest,process:file', {
       filename: 'sample.pdf',
     })
-    expect(pdf.ok).toBe(true)
-    expect(pdf.page_count).toBeGreaterThan(0)
+    assert.equal(pdf.ok, true)
+    assert.ok(pdf.page_count > 0)
 
     const xlsx = await seneca.post('role:ingest,process:file', {
       filename: 'sample.xlsx',
     })
-    expect(xlsx.ok).toBe(true)
-    expect(xlsx.sheet_count).toBe(1)
+    assert.equal(xlsx.ok, true)
+    assert.equal(xlsx.sheet_count, 1)
 
     const sheets = await seneca
       .entity('ingest/sheet')
       .list$({ doc_id: xlsx.doc_id })
-    expect(sheets[0].sheet_name).toBe('Employees')
-    expect(sheets[0].row_count).toBe(3)
+    assert.equal(sheets[0].sheet_name, 'Employees')
+    assert.equal(sheets[0].row_count, 3)
 
     const docx = await seneca.post('role:ingest,process:file', {
       filename: 'sample.docx',
     })
-    expect(docx.ok).toBe(true)
-    expect(docx.paragraph_count).toBe(3)
+    assert.equal(docx.ok, true)
+    assert.equal(docx.paragraph_count, 3)
 
     const again = await seneca.post('role:ingest,process:file', {
       filename: 'sample.pdf',
     })
-    expect(again).toMatchObject({ ok: true, why: 'already-processed' })
+    assert.partialDeepStrictEqual(again, { ok: true, why: 'already-processed' })
 
     const missing = await seneca.post('role:ingest,process:file', {
       filename: 'missing.pdf',
     })
-    expect(missing).toEqual({
+    assert.deepEqual(missing, {
       ok: false,
       why: 'file-not-found',
       filename: 'missing.pdf',
@@ -330,5 +334,5 @@ describeS3('Ingestor-s3 (needs SENECA_TEST_S3_ENDPOINT)', () => {
     }
 
     await seneca.close()
-  }, 30000)
+  })
 })

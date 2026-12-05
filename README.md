@@ -104,6 +104,13 @@ node scripts/generate-fixtures.js
 npm test
 ```
 
+The tests run on the Node.js test runner (`node:test`) with
+`node:assert/strict`, on Node.js 24 or later (`.nvmrc` selects 24). They
+are TypeScript. `npm test` compiles them with `src/` into `dist-test/`
+with `tsc -p test`, runs them and prints a coverage report of `src/`. Run
+the tests whose names match a pattern with
+`TEST_PATTERN='idempotent' npm run test-some`.
+
 The tests use `@seneca/s3-store` in local mode. To run them against an S3
 compatible server as well, such as [S3Mock](https://github.com/adobe/S3Mock),
 set `SENECA_TEST_S3_ENDPOINT` (for example `http://127.0.0.1:19100`). The

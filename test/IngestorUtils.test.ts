@@ -1,8 +1,10 @@
 /* Copyright © 2024 Seneca Project Contributors, MIT License. */
 
-import { describe, test, expect } from '@jest/globals'
+import { describe, test } from 'node:test'
+import assert from 'node:assert/strict'
 
 import Seneca from 'seneca'
+import type {} from '@seneca/entity'
 
 import { hashContent, findOrCreateDoc, saveIfNotExists } from '../src/IngestorUtils'
 
@@ -17,18 +19,18 @@ describe('IngestorUtils', () => {
     test('returns a sha256 hex string', () => {
       const buf = Buffer.from('hello')
       const hash = hashContent(buf)
-      expect(typeof hash).toBe('string')
-      expect(hash).toHaveLength(64)
-      expect(hash).toMatch(/^[0-9a-f]+$/)
+      assert.equal(typeof hash, 'string')
+      assert.equal(hash.length, 64)
+      assert.match(hash, /^[0-9a-f]+$/)
     })
 
     test('same content produces same hash', () => {
       const buf = Buffer.from('seneca ingestor')
-      expect(hashContent(buf)).toBe(hashContent(buf))
+      assert.equal(hashContent(buf), hashContent(buf))
     })
 
     test('different content produces different hash', () => {
-      expect(hashContent(Buffer.from('aaa'))).not.toBe(hashContent(Buffer.from('bbb')))
+      assert.notEqual(hashContent(Buffer.from('aaa')), hashContent(Buffer.from('bbb')))
     })
   })
 
@@ -40,11 +42,11 @@ describe('IngestorUtils', () => {
       const content = Buffer.from('test content')
       const { doc, alreadyDone } = await findOrCreateDoc(seneca, 'test.pdf', content, 'pdf')
 
-      expect(alreadyDone).toBe(false)
-      expect(doc.id).toBeDefined()
-      expect(doc.filename).toBe('test.pdf')
-      expect(doc.kind).toBe('pdf')
-      expect(doc.status).toBe('processing')
+      assert.equal(alreadyDone, false)
+      assert.notEqual(doc.id, undefined)
+      assert.equal(doc.filename, 'test.pdf')
+      assert.equal(doc.kind, 'pdf')
+      assert.equal(doc.status, 'processing')
 
       await seneca.close()
     })
@@ -61,8 +63,8 @@ describe('IngestorUtils', () => {
 
       const { doc: second, alreadyDone } = await findOrCreateDoc(seneca, 'test.pdf', content, 'pdf')
 
-      expect(alreadyDone).toBe(true)
-      expect(second.id).toBe(first.id)
+      assert.equal(alreadyDone, true)
+      assert.equal(second.id, first.id)
 
       await seneca.close()
     })
@@ -76,8 +78,8 @@ describe('IngestorUtils', () => {
       const { doc: first } = await findOrCreateDoc(seneca, 'test.pdf', content, 'pdf')
       const { doc: second, alreadyDone } = await findOrCreateDoc(seneca, 'test.pdf', content, 'pdf')
 
-      expect(alreadyDone).toBe(false)
-      expect(second.id).toBe(first.id)
+      assert.equal(alreadyDone, false)
+      assert.equal(second.id, first.id)
 
       await seneca.close()
     })
@@ -95,8 +97,8 @@ describe('IngestorUtils', () => {
       })
 
       const pages = await seneca.entity('ingest/page').list$({ doc_id: 'doc1', page_num: 1 })
-      expect(pages.length).toBe(1)
-      expect(pages[0].text).toBe('hello')
+      assert.equal(pages.length, 1)
+      assert.equal(pages[0].text, 'hello')
 
       await seneca.close()
     })
@@ -112,7 +114,7 @@ describe('IngestorUtils', () => {
       await saveIfNotExists(seneca, 'ingest/page', query, data)
 
       const pages = await seneca.entity('ingest/page').list$(query)
-      expect(pages.length).toBe(1)
+      assert.equal(pages.length, 1)
 
       await seneca.close()
     })
