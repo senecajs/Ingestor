@@ -230,7 +230,6 @@ describe('Ingestor', () => {
   })
 })
 
-
 // The same messages against an S3 compatible server, such as the s3mock
 // service of the Seneca test harness. Set SENECA_TEST_S3_ENDPOINT to run
 // them, for example http://127.0.0.1:19100. The fixture files are written to
@@ -239,7 +238,9 @@ describe('Ingestor', () => {
 const S3_ENDPOINT = process.env.SENECA_TEST_S3_ENDPOINT
 const S3_BUCKET = process.env.SENECA_TEST_S3_BUCKET || 'test-bucket'
 const S3_FOLDER =
-  'ingestor-test/' + Date.now().toString(36) + Math.random().toString(36).slice(2)
+  'ingestor-test/' +
+  Date.now().toString(36) +
+  Math.random().toString(36).slice(2)
 const FIXTURES = ['sample.pdf', 'sample.xlsx', 'sample.docx']
 
 function makeS3Seneca() {

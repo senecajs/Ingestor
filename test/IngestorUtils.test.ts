@@ -6,12 +6,14 @@ import assert from 'node:assert/strict'
 import Seneca from 'seneca'
 import type {} from '@seneca/entity'
 
-import { hashContent, findOrCreateDoc, saveIfNotExists } from '../src/IngestorUtils'
+import {
+  hashContent,
+  findOrCreateDoc,
+  saveIfNotExists,
+} from '../src/IngestorUtils'
 
 function makeSeneca() {
-  return Seneca({ legacy: false })
-    .test()
-    .use('@seneca/entity')
+  return Seneca({ legacy: false }).test().use('@seneca/entity')
 }
 
 describe('IngestorUtils', () => {
@@ -30,7 +32,10 @@ describe('IngestorUtils', () => {
     })
 
     test('different content produces different hash', () => {
-      assert.notEqual(hashContent(Buffer.from('aaa')), hashContent(Buffer.from('bbb')))
+      assert.notEqual(
+        hashContent(Buffer.from('aaa')),
+        hashContent(Buffer.from('bbb')),
+      )
     })
   })
 
@@ -40,7 +45,12 @@ describe('IngestorUtils', () => {
       await seneca.ready()
 
       const content = Buffer.from('test content')
-      const { doc, alreadyDone } = await findOrCreateDoc(seneca, 'test.pdf', content, 'pdf')
+      const { doc, alreadyDone } = await findOrCreateDoc(
+        seneca,
+        'test.pdf',
+        content,
+        'pdf',
+      )
 
       assert.equal(alreadyDone, false)
       assert.notEqual(doc.id, undefined)
@@ -57,11 +67,21 @@ describe('IngestorUtils', () => {
 
       const content = Buffer.from('test content')
 
-      const { doc: first } = await findOrCreateDoc(seneca, 'test.pdf', content, 'pdf')
+      const { doc: first } = await findOrCreateDoc(
+        seneca,
+        'test.pdf',
+        content,
+        'pdf',
+      )
       first.status = 'done'
       await first.save$()
 
-      const { doc: second, alreadyDone } = await findOrCreateDoc(seneca, 'test.pdf', content, 'pdf')
+      const { doc: second, alreadyDone } = await findOrCreateDoc(
+        seneca,
+        'test.pdf',
+        content,
+        'pdf',
+      )
 
       assert.equal(alreadyDone, true)
       assert.equal(second.id, first.id)
@@ -75,8 +95,18 @@ describe('IngestorUtils', () => {
 
       const content = Buffer.from('test content')
 
-      const { doc: first } = await findOrCreateDoc(seneca, 'test.pdf', content, 'pdf')
-      const { doc: second, alreadyDone } = await findOrCreateDoc(seneca, 'test.pdf', content, 'pdf')
+      const { doc: first } = await findOrCreateDoc(
+        seneca,
+        'test.pdf',
+        content,
+        'pdf',
+      )
+      const { doc: second, alreadyDone } = await findOrCreateDoc(
+        seneca,
+        'test.pdf',
+        content,
+        'pdf',
+      )
 
       assert.equal(alreadyDone, false)
       assert.equal(second.id, first.id)
@@ -90,13 +120,20 @@ describe('IngestorUtils', () => {
       const seneca = makeSeneca()
       await seneca.ready()
 
-      await saveIfNotExists(seneca, 'ingest/page', { doc_id: 'doc1', page_num: 1 }, {
-        doc_id: 'doc1',
-        page_num: 1,
-        text: 'hello',
-      })
+      await saveIfNotExists(
+        seneca,
+        'ingest/page',
+        { doc_id: 'doc1', page_num: 1 },
+        {
+          doc_id: 'doc1',
+          page_num: 1,
+          text: 'hello',
+        },
+      )
 
-      const pages = await seneca.entity('ingest/page').list$({ doc_id: 'doc1', page_num: 1 })
+      const pages = await seneca
+        .entity('ingest/page')
+        .list$({ doc_id: 'doc1', page_num: 1 })
       assert.equal(pages.length, 1)
       assert.equal(pages[0].text, 'hello')
 
