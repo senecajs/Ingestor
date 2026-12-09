@@ -63,7 +63,12 @@ function Ingestor(options) {
             path_1.default.extname(filename).slice(1).toLowerCase() ||
             'unknown';
         console.log(`File: ${filename}, Size: ${bytes} bytes, Kind: ${kind}`);
-        return seneca.post({ role: 'ingest', process: 'file', kind, ...(source ? { source } : {}) }, { filename, content, kind, bytes, source });
+        return seneca.post({
+            role: 'ingest',
+            process: 'file',
+            kind,
+            ...(source ? { source } : {}),
+        }, { filename, content, kind, bytes, source });
     });
     // PDF handler — parses the PDF and writes one ingest/doc entity plus one
     // ingest/page entity per page.

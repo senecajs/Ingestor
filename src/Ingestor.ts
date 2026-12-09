@@ -57,38 +57,46 @@ function Ingestor(this: any, options: Options) {
   // re-dispatch to a more-specific pattern (e.g. kind:pdf).
   // If msg.kind is already set and no specific handler matched, the message has
   // fallen back here — return unsupported-kind instead of looping infinitely.
-  seneca.message('role:ingest,process:file', async function (this: any, msg: any) {
-    const seneca = this
+  seneca.message(
+    'role:ingest,process:file',
+    async function (this: any, msg: any) {
+      const seneca = this
 
-    if (msg.kind) {
-      return { ok: false, why: 'unsupported-kind', kind: msg.kind }
-    }
+      if (msg.kind) {
+        return { ok: false, why: 'unsupported-kind', kind: msg.kind }
+      }
 
-    const filename: string = msg.filename
-    const source: string | undefined = msg.source
+      const filename: string = msg.filename
+      const source: string | undefined = msg.source
 
-    const fileEnt = await seneca.entity('ingest/file').load$(filename)
-    if (!fileEnt) {
-      return { ok: false, why: 'file-not-found', filename }
-    }
+      const fileEnt = await seneca.entity('ingest/file').load$(filename)
+      if (!fileEnt) {
+        return { ok: false, why: 'file-not-found', filename }
+      }
 
-    const content: Buffer = fileEnt.content
-    const bytes: number = content.length
+      const content: Buffer = fileEnt.content
+      const bytes: number = content.length
 
-    const FileType = require('file-type')
-    const detected = await FileType.fromBuffer(content)
-    const kind: string =
-      detected?.ext ||
-      Path.extname(filename).slice(1).toLowerCase() ||
-      'unknown'
+      const FileType = require('file-type')
+      const detected = await FileType.fromBuffer(content)
+      const kind: string =
+        detected?.ext ||
+        Path.extname(filename).slice(1).toLowerCase() ||
+        'unknown'
 
-    console.log(`File: ${filename}, Size: ${bytes} bytes, Kind: ${kind}`)
+      console.log(`File: ${filename}, Size: ${bytes} bytes, Kind: ${kind}`)
 
-    return seneca.post(
-      { role: 'ingest', process: 'file', kind, ...(source ? { source } : {}) },
-      { filename, content, kind, bytes, source },
-    )
-  })
+      return seneca.post(
+        {
+          role: 'ingest',
+          process: 'file',
+          kind,
+          ...(source ? { source } : {}),
+        },
+        { filename, content, kind, bytes, source },
+      )
+    },
+  )
 
   // PDF handler — parses the PDF and writes one ingest/doc entity plus one
   // ingest/page entity per page.
@@ -98,7 +106,12 @@ function Ingestor(this: any, options: Options) {
       const seneca = this
       const { filename, content } = msg
 
-      const { doc, alreadyDone } = await findOrCreateDoc(seneca, filename, content, 'pdf')
+      const { doc, alreadyDone } = await findOrCreateDoc(
+        seneca,
+        filename,
+        content,
+        'pdf',
+      )
       if (alreadyDone) {
         return { ok: true, why: 'already-processed', doc_id: doc.id }
       }
@@ -122,11 +135,16 @@ function Ingestor(this: any, options: Options) {
 
       for (let i = 0; i < pages.length; i++) {
         const page_num = i + 1
-        await saveIfNotExists(seneca, 'ingest/page', { doc_id: doc.id, page_num }, {
-          doc_id: doc.id,
-          page_num,
-          text: pages[i],
-        })
+        await saveIfNotExists(
+          seneca,
+          'ingest/page',
+          { doc_id: doc.id, page_num },
+          {
+            doc_id: doc.id,
+            page_num,
+            text: pages[i],
+          },
+        )
       }
 
       doc.status = 'done'
@@ -145,7 +163,12 @@ function Ingestor(this: any, options: Options) {
       const seneca = this
       const { filename, content } = msg
 
-      const { doc, alreadyDone } = await findOrCreateDoc(seneca, filename, content, 'docx')
+      const { doc, alreadyDone } = await findOrCreateDoc(
+        seneca,
+        filename,
+        content,
+        'docx',
+      )
       if (alreadyDone) {
         return { ok: true, why: 'already-processed', doc_id: doc.id }
       }
@@ -164,11 +187,16 @@ function Ingestor(this: any, options: Options) {
 
       for (let i = 0; i < paragraphs.length; i++) {
         const para_num = i + 1
-        await saveIfNotExists(seneca, 'ingest/paragraph', { doc_id: doc.id, para_num }, {
-          doc_id: doc.id,
-          para_num,
-          text: paragraphs[i],
-        })
+        await saveIfNotExists(
+          seneca,
+          'ingest/paragraph',
+          { doc_id: doc.id, para_num },
+          {
+            doc_id: doc.id,
+            para_num,
+            text: paragraphs[i],
+          },
+        )
       }
 
       doc.status = 'done'
@@ -187,7 +215,12 @@ function Ingestor(this: any, options: Options) {
       const seneca = this
       const { filename, content } = msg
 
-      const { doc, alreadyDone } = await findOrCreateDoc(seneca, filename, content, 'xlsx')
+      const { doc, alreadyDone } = await findOrCreateDoc(
+        seneca,
+        filename,
+        content,
+        'xlsx',
+      )
       if (alreadyDone) {
         return { ok: true, why: 'already-processed', doc_id: doc.id }
       }
@@ -206,12 +239,17 @@ function Ingestor(this: any, options: Options) {
       }
 
       for (const sheet of sheets) {
-        await saveIfNotExists(seneca, 'ingest/sheet', { doc_id: doc.id, sheet_name: sheet.name }, {
-          doc_id: doc.id,
-          sheet_name: sheet.name,
-          row_count: sheet.rows.length,
-          rows: sheet.rows,
-        })
+        await saveIfNotExists(
+          seneca,
+          'ingest/sheet',
+          { doc_id: doc.id, sheet_name: sheet.name },
+          {
+            doc_id: doc.id,
+            sheet_name: sheet.name,
+            row_count: sheet.rows.length,
+            rows: sheet.rows,
+          },
+        )
       }
 
       doc.status = 'done'
