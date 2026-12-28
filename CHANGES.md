@@ -22,15 +22,19 @@ First release of `@seneca/ingestor`, and first entry of this change log.
   `node:assert/strict` instead of jest 29. They stay in TypeScript:
   `npm test` compiles them with `src/` into `dist-test/` (`tsc -p test`,
   ignored by git) and runs them with a coverage report of `src/`, with no
-  threshold. The 18 tests are the same, and the five that had a 30 second
+  threshold. The 18 tests are kept, and the five that had a 30 second
   timeout keep it. `npm test` no longer sets
   `NODE_OPTIONS=--experimental-vm-modules`, which only jest needed. jest,
   `@types/jest`, esbuild, esbuild-jest, `jest.config.js` and the
   `test-watch` script are removed. `test/tsconfig.json`, which only
   type-checked the tests with jest's types, now compiles them. The
   repository has an `.nvmrc` that selects Node.js 24.
-* Known security advisories: `npm audit` reports `file-type` (high) and
-  `xlsx` (high, no fixed version on npm). **Do not ingest files from people
-  that you do not trust.** A small damaged media file can make the process
-  hang for ever, and a crafted spreadsheet can change the prototype of
-  JavaScript objects.
+* `file-type` 22 (was 14). A small damaged media file could make version 14
+  hang for ever, and it could not read Matroska and WebM files. It also
+  knows many more kinds. Templates and files with macros still go to the
+  handlers for `docx` and `xlsx`, and `.doc`, `.xls` and `.ppt` files still
+  get their kind from their extension.
+* Known security advisory: `npm audit` reports `xlsx` (high, no fixed
+  version on npm). **Do not ingest spreadsheets from people that you do not
+  trust.** A crafted one can change the prototype of JavaScript objects, or
+  keep the process busy for a long time.

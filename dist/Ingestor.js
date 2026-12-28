@@ -57,11 +57,7 @@ function Ingestor(options) {
         }
         const content = fileEnt.content;
         const bytes = content.length;
-        const FileType = require('file-type');
-        const detected = await FileType.fromBuffer(content);
-        const kind = (detected === null || detected === void 0 ? void 0 : detected.ext) ||
-            path_1.default.extname(filename).slice(1).toLowerCase() ||
-            'unknown';
+        const kind = await (0, IngestorUtils_1.detectKind)(filename, content);
         console.log(`File: ${filename}, Size: ${bytes} bytes, Kind: ${kind}`);
         return seneca.post({
             role: 'ingest',

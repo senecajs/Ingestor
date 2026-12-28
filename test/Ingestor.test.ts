@@ -2,6 +2,7 @@
 
 import * as path from 'path'
 import * as fs from 'fs'
+import * as os from 'os'
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -11,13 +12,14 @@ import S3Store from '@seneca/s3-store'
 
 import Ingestor from '../src/Ingestor'
 import IngestorDoc from '../src/IngestorDoc'
+import { officeFile, ASF_LOOP, CFB } from './files'
 
 // npm test runs this file compiled, from dist-test/test. The fixture files
 // stay in data/bucket.
 const BUCKET_FOLDER = path.join(__dirname, '../../data/bucket')
 const FILES_PREFIX = 'files'
 
-function makeSeneca() {
+function makeSeneca(folder = BUCKET_FOLDER) {
   return Seneca({ legacy: false })
     .test()
     .use('@seneca/entity')
@@ -28,7 +30,7 @@ function makeSeneca() {
       s3: { Region: 'us-east-1' },
       local: {
         active: true,
-        folder: BUCKET_FOLDER,
+        folder,
       },
       ent: {
         '-/ingest/file': { bin: 'content' },
@@ -36,7 +38,7 @@ function makeSeneca() {
     })
     .use(Ingestor, {
       bucket: {
-        folder: BUCKET_FOLDER,
+        folder,
         prefix: FILES_PREFIX,
       },
     })
@@ -210,6 +212,53 @@ describe('Ingestor', () => {
     })
     assert.equal(result2.ok, true)
     assert.notEqual(result2.why, 'invoices-handler')
+
+    await seneca.close()
+  })
+
+  test('a damaged file does not stop the others', async (t) => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ingestor-'))
+    t.after(() => fs.rmSync(folder, { recursive: true }))
+    const files = path.join(folder, FILES_PREFIX)
+    fs.mkdirSync(files)
+    fs.writeFileSync(path.join(files, 'a.wma'), ASF_LOOP)
+    fs.writeFileSync(path.join(files, 'b.xls'), CFB)
+    fs.writeFileSync(path.join(files, 'c.txt'), 'some text')
+    fs.writeFileSync(
+      path.join(files, 'd.docm'),
+      officeFile('application/vnd.ms-word.document.macroEnabled.main+xml'),
+    )
+
+    const seneca = makeSeneca(folder)
+    await seneca.ready()
+
+    const { ok, count, results } = await seneca.post('role:ingest,cmd:run', {
+      bucket_folder: folder,
+    })
+    assert.equal(ok, true)
+    assert.equal(count, 4)
+
+    const byName = Object.fromEntries(results.map((r: any) => [r.filename, r]))
+    for (const [filename, kind] of [
+      ['a.wma', 'wma'],
+      ['b.xls', 'xls'],
+      ['c.txt', 'txt'],
+    ]) {
+      assert.partialDeepStrictEqual(byName[filename], {
+        ok: false,
+        why: 'unsupported-kind',
+        kind,
+      })
+    }
+    assert.partialDeepStrictEqual(byName['d.docm'], {
+      ok: true,
+      paragraph_count: 1,
+    })
+
+    const [paragraph] = await seneca
+      .entity('ingest/paragraph')
+      .list$({ doc_id: byName['d.docm'].doc_id })
+    assert.equal(paragraph.text, 'Hello')
 
     await seneca.close()
   })
