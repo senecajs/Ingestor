@@ -29,3 +29,8 @@ First release of `@seneca/ingestor`, and first entry of this change log.
   `test-watch` script are removed. `test/tsconfig.json`, which only
   type-checked the tests with jest's types, now compiles them. The
   repository has an `.nvmrc` that selects Node.js 24.
+* Known security advisories: `npm audit` reports `file-type` (high) and
+  `xlsx` (high, no fixed version on npm). **Do not ingest files from people
+  that you do not trust.** A small damaged media file can make the process
+  hang for ever, and a crafted spreadsheet can change the prototype of
+  JavaScript objects.
