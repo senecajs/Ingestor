@@ -16,8 +16,8 @@ It uses Seneca's pattern matching to route each file to a type-specific handler 
 Currently supported file types:
 
 - **PDF** — writes one `ingest/doc` entity and one `ingest/page` entity per page
-- **XLSX** — writes one `ingest/doc` entity and one `ingest/sheet` entity per sheet
-- **DOCX** — writes one `ingest/doc` entity and one `ingest/paragraph` entity per paragraph
+- **XLSX** — writes one `ingest/doc` entity and one `ingest/sheet` entity per sheet. Also reads `.xlsm`, `.xltx` and `.xltm` files
+- **DOCX** — writes one `ingest/doc` entity and one `ingest/paragraph` entity per paragraph. Also reads `.docm`, `.dotx` and `.dotm` files
 
 ## Install
 

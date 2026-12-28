@@ -1,6 +1,36 @@
 /* Copyright (c) 2024 Seneca contributors, MIT License */
 
+import Path from 'path'
 import Crypto from 'crypto'
+
+// Kinds that the handlers for docx and xlsx also read: templates, and files
+// with macros.
+const HANDLED_AS = new Map([
+  ['docm', 'docx'],
+  ['dotx', 'docx'],
+  ['dotm', 'docx'],
+  ['xlsm', 'xlsx'],
+  ['xltx', 'xlsx'],
+  ['xltm', 'xlsx'],
+])
+
+// The kind of a file, from its content. The extension of its name decides
+// only when the content does not: for text, and for cfb, the container that
+// .doc, .xls, .ppt and .msg files share.
+export async function detectKind(
+  filename: string,
+  content: Buffer,
+): Promise<string> {
+  const { fileTypeFromBuffer } = require('file-type')
+  const detected: string | undefined = (await fileTypeFromBuffer(content))?.ext
+
+  if (detected && 'cfb' !== detected) {
+    return HANDLED_AS.get(detected) || detected
+  }
+
+  const ext = Path.extname(filename).slice(1).toLowerCase()
+  return ext || detected || 'unknown'
+}
 
 export function hashContent(content: Buffer): string {
   return Crypto.createHash('sha256').update(content).digest('hex')

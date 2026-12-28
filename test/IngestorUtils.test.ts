@@ -7,16 +7,80 @@ import Seneca from 'seneca'
 import type {} from '@seneca/entity'
 
 import {
+  detectKind,
   hashContent,
   findOrCreateDoc,
   saveIfNotExists,
 } from '../src/IngestorUtils'
+import { officeFile, ASF_LOOP, CFB } from './files'
 
 function makeSeneca() {
   return Seneca({ legacy: false }).test().use('@seneca/entity')
 }
 
 describe('IngestorUtils', () => {
+  describe('detectKind', () => {
+    test('the content decides, not the extension', async () => {
+      const pdf = Buffer.from('%PDF-1.7\n')
+      assert.equal(await detectKind('a.pdf', pdf), 'pdf')
+      assert.equal(await detectKind('a.txt', pdf), 'pdf')
+      assert.equal(await detectKind('a', pdf), 'pdf')
+    })
+
+    test('templates and files with macros get the kind that reads them', async () => {
+      const word =
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.'
+      const excel =
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.'
+      const types: [string, string, string][] = [
+        ['docx', word + 'document.main+xml', 'docx'],
+        ['dotx', word + 'template.main+xml', 'docx'],
+        [
+          'docm',
+          'application/vnd.ms-word.document.macroEnabled.main+xml',
+          'docx',
+        ],
+        [
+          'dotm',
+          'application/vnd.ms-word.template.macroEnabledTemplate.main+xml',
+          'docx',
+        ],
+        ['xlsx', excel + 'sheet.main+xml', 'xlsx'],
+        ['xltx', excel + 'template.main+xml', 'xlsx'],
+        [
+          'xlsm',
+          'application/vnd.ms-excel.sheet.macroEnabled.main+xml',
+          'xlsx',
+        ],
+        [
+          'xltm',
+          'application/vnd.ms-excel.template.macroEnabled.main+xml',
+          'xlsx',
+        ],
+      ]
+      for (const [ext, type, kind] of types) {
+        assert.equal(await detectKind('a.' + ext, officeFile(type)), kind, ext)
+      }
+    })
+
+    test('the extension decides when the content does not', async () => {
+      const text = Buffer.from('some text')
+      assert.equal(await detectKind('a.TXT', text), 'txt')
+      assert.equal(await detectKind('a', text), 'unknown')
+      assert.equal(await detectKind('a.constructor', text), 'constructor')
+      assert.equal(await detectKind('a.bin', Buffer.alloc(0)), 'bin')
+
+      // .doc, .xls and .ppt files have the same container.
+      assert.equal(await detectKind('a.xls', CFB), 'xls')
+      assert.equal(await detectKind('a.doc', CFB), 'doc')
+      assert.equal(await detectKind('a', CFB), 'cfb')
+    })
+
+    test('a damaged media file does not hang', async () => {
+      assert.equal(await detectKind('a.wma', ASF_LOOP), 'wma')
+    })
+  })
+
   describe('hashContent', () => {
     test('returns a sha256 hex string', () => {
       const buf = Buffer.from('hello')

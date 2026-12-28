@@ -3,7 +3,7 @@
 import Path from 'path'
 import Fsp from 'fs/promises'
 
-import { hashContent, findOrCreateDoc, saveIfNotExists } from './IngestorUtils'
+import { detectKind, findOrCreateDoc, saveIfNotExists } from './IngestorUtils'
 
 type Options = {
   debug: boolean
@@ -77,12 +77,7 @@ function Ingestor(this: any, options: Options) {
       const content: Buffer = fileEnt.content
       const bytes: number = content.length
 
-      const FileType = require('file-type')
-      const detected = await FileType.fromBuffer(content)
-      const kind: string =
-        detected?.ext ||
-        Path.extname(filename).slice(1).toLowerCase() ||
-        'unknown'
+      const kind = await detectKind(filename, content)
 
       console.log(`File: ${filename}, Size: ${bytes} bytes, Kind: ${kind}`)
 
